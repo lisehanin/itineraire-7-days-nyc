@@ -428,11 +428,61 @@ footer{
   font-size:.78rem;
 }
 
-/* ============================================================
-   Responsive — du plus large au plus étroit (mobile-first overrides
-   volontairement regroupées ici, en dernier, pour être prioritaires
-   dans la cascade sur toutes les règles de base ci-dessus)
-   ============================================================ */
+/* ---------------- Photos cliquables ---------------- */
+.card-photo img{ cursor: zoom-in; }
+.card-photo.placeholder{ cursor: default; }
+
+.lightbox-overlay{
+  position: fixed; inset: 0;
+  background: rgba(20,24,28,0.92);
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 999;
+  padding: 30px;
+}
+.lightbox-overlay.open{ display: flex; }
+.lightbox-overlay img{
+  max-width: 92vw; max-height: 88vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  border: 6px solid #fff;
+}
+.lightbox-close{
+  position: absolute; top: 18px; right: 22px;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: var(--paper-soft);
+  border: none;
+  font-size: 1.4rem;
+  cursor: pointer;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.lightbox-close:hover{ background: var(--stamp-red); color:#fff; }
+
+/* ---------------- Lien carte Google Maps source ---------------- */
+.map-source-link{
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  text-decoration:none;
+  background: var(--stamp-red);
+  color:#fff;
+  font-weight:700;
+  font-size:.92rem;
+  padding: 12px 20px;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  margin: 0 auto 16px;
+  max-width: 460px;
+  transition: transform .15s ease, background .15s ease;
+}
+.map-source-link:hover{ background: var(--stamp-red-dark); transform: translateY(-2px); }
+
+/* ---------------- Récap : sélecteur + un seul jour affiché ---------------- */
+#recapDaySelector{ margin-bottom: 18px; }
+.recap-single{ max-width: 640px; margin: 0 auto; }
+
+
 @media (max-width: 720px){
   .activity-card{ flex-direction:column; }
   .card-photo{ width:100%; flex-basis:auto; }
@@ -460,6 +510,7 @@ footer{
 </head>
 <body>
 
+
 <header class="hero">
   <div class="hero-inner">
     <p class="eyebrow">✈ Carnet de voyage</p>
@@ -486,16 +537,25 @@ footer{
   </section>
 
   <section id="tab-map" class="tab-panel">
+    <a class="map-source-link" href="https://www.google.com/maps/d/u/0/edit?mid=1k_CNCXzxB72q3RQuRKgSkV4qWEaUdKs&usp=sharing" target="_blank" rel="noopener">🗺️ Ouvrir la carte Google Maps complète (tous les points)</a>
     <div class="map-legend" id="mapLegend"></div>
     <div id="map"></div>
   </section>
 
   <section id="tab-recap" class="tab-panel">
-    <div class="recap-grid" id="recapGrid"></div>
+    <div class="day-selector" id="recapDaySelector"></div>
+    <div class="day-heading" id="recapDayHeading"></div>
+    <div class="recap-single" id="recapCard"></div>
   </section>
+
+  <div class="lightbox-overlay" id="lightbox">
+    <button class="lightbox-close" id="lightboxClose" type="button">✕</button>
+    <img id="lightboxImg" src="" alt="">
+  </div>
 </main>
 
 <footer>— Bon voyage à New York ✈ 🗽 —</footer>
+
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -742,25 +802,84 @@ function renderMapLegend(){
   }
 }
 
-// ---------- Récap (Tab 3) ----------
-function renderRecap(){
-  var el = document.getElementById('recapGrid');
+// ---------- Récap (Tab 3) — un jour à la fois ----------
+var currentRecapDay = 'J1';
+
+function initRecapDaySelector(){
+  var el = document.getElementById('recapDaySelector');
   var html = '';
   for(var i=0; i<window.DAYS_ORDER.length; i++){
     var d = window.DAYS_ORDER[i];
     var meta = window.DAYS_META[d];
-    var list = '';
-    for(var k=0; k<window.ITINERARY.length; k++){
-      if(window.ITINERARY[k].jour === d){
-        list += '<li>' + window.ITINERARY[k].activite + (window.ITINERARY[k].lieu_label ? '<span class="recap-lieu">' + window.ITINERARY[k].lieu_label + '</span>' : '') + '</li>';
-      }
-    }
-    var titre = meta.titre.replace(/^JOUR \d+ — /,'');
-    html += '<div class="recap-card"><h3>' + titre + '</h3>' +
-      '<span class="r-date">' + d + ' · ' + meta.date + '</span>' +
-      '<ul class="recap-list">' + list + '</ul></div>';
+    var shortDate = meta.date.replace(' 2026','').replace('juillet','juil.');
+    html += '<button class="day-btn" data-day="' + d + '" type="button">' +
+      '<span class="d-num">' + d + '</span>' +
+      '<span class="d-date">' + shortDate + '</span>' +
+      '</button>';
   }
   el.innerHTML = html;
+  var btns = el.querySelectorAll('.day-btn');
+  for(var j=0; j<btns.length; j++){
+    btns[j].addEventListener('click', function(){
+      currentRecapDay = this.dataset.day;
+      renderRecapDaySelectorState();
+      renderRecapDay(currentRecapDay);
+    });
+  }
+  renderRecapDaySelectorState();
+}
+function renderRecapDaySelectorState(){
+  var btns = document.querySelectorAll('#recapDaySelector .day-btn');
+  for(var i=0; i<btns.length; i++){
+    if(btns[i].dataset.day === currentRecapDay){ btns[i].classList.add('active'); }
+    else { btns[i].classList.remove('active'); }
+  }
+}
+
+function renderRecapDay(day){
+  var heading = document.getElementById('recapDayHeading');
+  var meta = window.DAYS_META[day];
+  heading.innerHTML = '<h2>' + meta.titre + '</h2><p>' + meta.date + '</p>';
+
+  var list = '';
+  for(var k=0; k<window.ITINERARY.length; k++){
+    if(window.ITINERARY[k].jour === day){
+      var it = window.ITINERARY[k];
+      list += '<li>' + it.activite + (it.lieu_label ? '<span class="recap-lieu">' + it.lieu_label + '</span>' : '') + '</li>';
+    }
+  }
+  var el = document.getElementById('recapCard');
+  el.innerHTML = '<div class="recap-card"><ul class="recap-list">' + list + '</ul></div>';
+}
+
+// ---------- Lightbox photo (clic pour voir en entier) ----------
+function initLightbox(){
+  var overlay = document.getElementById('lightbox');
+  var img = document.getElementById('lightboxImg');
+  var closeBtn = document.getElementById('lightboxClose');
+
+  function openLightbox(src){
+    img.src = src;
+    overlay.classList.add('open');
+  }
+  function closeLightbox(){
+    overlay.classList.remove('open');
+    img.src = '';
+  }
+
+  document.addEventListener('click', function(e){
+    var target = e.target;
+    if(target.tagName === 'IMG' && target.closest('.card-photo')){
+      openLightbox(target.src);
+    }
+  });
+  closeBtn.addEventListener('click', closeLightbox);
+  overlay.addEventListener('click', function(e){
+    if(e.target === overlay){ closeLightbox(); }
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){ closeLightbox(); }
+  });
 }
 
 // ---------- Init ----------
@@ -768,7 +887,9 @@ document.addEventListener('DOMContentLoaded', function(){
   initTabs();
   initDaySelector();
   renderTimeline(currentDay);
-  renderRecap();
+  initRecapDaySelector();
+  renderRecapDay(currentRecapDay);
+  initLightbox();
 });
 
 </script>
