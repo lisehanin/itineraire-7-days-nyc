@@ -413,6 +413,13 @@ main{ max-width: 1180px; margin: 0 auto; padding: 28px 18px 80px; position:relat
   color: var(--sage-dark);
   font-weight:700;
 }
+.recap-list li .recap-lieu{
+  display:block;
+  font-weight:400;
+  font-size:.82rem;
+  color: var(--ink-soft);
+  margin-top:2px;
+}
 
 /* ---------------- Footer ---------------- */
 footer{
@@ -745,7 +752,7 @@ function renderRecap(){
     var list = '';
     for(var k=0; k<window.ITINERARY.length; k++){
       if(window.ITINERARY[k].jour === d){
-        list += '<li>' + window.ITINERARY[k].activite + '</li>';
+        list += '<li>' + window.ITINERARY[k].activite + (window.ITINERARY[k].lieu_label ? '<span class="recap-lieu">' + window.ITINERARY[k].lieu_label + '</span>' : '') + '</li>';
       }
     }
     var titre = meta.titre.replace(/^JOUR \d+ — /,'');
